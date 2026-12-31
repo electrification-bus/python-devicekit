@@ -37,21 +37,56 @@ Build [Electrification Bus (eBus)](https://ebus.energy) Homie 5 device trees fro
 
 ```python
 from pathlib import Path
-from ebus_devicekit import build_graph, load_mapping_table, load_profiles
+
+from ebus_devicekit import (
+    DeviceInstance,
+    DeviceManifest,
+    Publisher,
+    PropertyBag,
+    build_graph,
+    load_mapping_table,
+    load_profiles,
+)
 
 profiles = load_profiles(
-    Path("my_sim/wire/profiles"),
-    catalog_dir=Path("my_sim/wire/catalogs"),
-    overlay="acme",          # optional vendor deviations in profiles/acme/*.json
+    Path("my_publisher/profiles"),
+    catalog_dir=Path("my_publisher/catalogs"),
+    overlays=("acme",),      # optional vendor deviations in profiles/acme/*.json
 )
-mapping = load_mapping_table(Path("my_sim/wire/mapping"))
+mapping = load_mapping_table(Path("my_publisher/mapping"))
 mapping.validate_against(profiles)
 
-graph = build_graph(manifest, mapping, profiles, mqtt_cfg={"host": "127.0.0.1", "port": 1883})
+manifest = DeviceManifest(
+    instances=(DeviceInstance(entity_class="meter", instance_id="m1", display_name="Meter"),)
+)
+
+graph = build_graph(
+    manifest,
+    mapping,
+    profiles,
+    instance_locks={},       # see below: required, and empty is a real answer
+    mqtt_cfg={"host": "127.0.0.1", "port": 1883},
+)
+graph.devices[graph.root_id].start_mqtt_client()
+
+publisher = Publisher(graph)
+bag = PropertyBag(values={})
+bag.set("meter", "m1", "meter/active-power", 1234.5)
+publisher.publish(bag)
 ```
 
-`overlay` is a plain string rather than an enum on purpose: a shared library must not carry one vendor's name in the type signature of every consumer that imports it.
+`overlays` is a sequence of plain strings rather than an enum, and the order is yours: a shared library must not carry one vendor's vocabulary in the type signature of every consumer that imports it.
 
-## Licence
+## Four things that catch consumers
+
+**`instance_locks` is required, and `{}` is a real answer.** A profile says whether a capability's property *may* be settable; a lock answers it for one instance, from that instance's commissioning metadata. The narrowing only ever removes `$settable`, so a table that is accidentally empty publishes a writable property that should be read-only, which is wrong on the wire and silent. Requiring the argument makes forgetting it a `TypeError` instead. A device with no per-instance rules passes `{}` deliberately.
+
+**The manifest types are this package's.** `DeviceInstance` and `DeviceManifest` live in `ebus_devicekit.manifest`, not only the modules a consumer thinks of as "the wire layer". A consumer adopting this package deletes its own copies of them too.
+
+**`Publisher.publish` returns what reached the broker**, not what it attempted. The two differ exactly when the SDK refuses a value, which is how a value outside a declared `$format` arrives. A refused key is deliberately not committed, so it is retried on the next round and logged each time, rather than cached as published and silently going stale.
+
+**Import this package's types from this package.** Re-exporting `ProfileTable` or `MappingTable` through your own module fails `mypy --strict` with "does not explicitly export attribute", and the fix is the better architecture anyway, since re-exporting them claims an ownership you do not have. Note that a `src`-scoped mypy run will not catch it if the re-export is only reached from your tests.
+
+## License
 
 MIT. See [LICENSE](https://github.com/electrification-bus/python-devicekit/blob/main/LICENSE).
