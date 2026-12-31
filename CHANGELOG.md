@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
+Refreshed from the sibling publisher this package was extracted from, whose copy had moved on, and every device-specific decision that copy carried is now an argument.
+
+### Fixed
+
+- **`Publisher.publish` committed values the SDK refused to publish.** It discarded `set_value`'s return and committed the whole diff. The return has been a bool since before `ebus-sdk` 0.20.1, so the discard was always latent; 0.28 is what makes it bite, because it refuses an outbound value its datatype cannot represent instead of coercing it through `str()`. Committing a refused value recorded that the broker held something it did not, and because the cache is what the next diff compares against, the next round carrying that value published nothing: the topic kept a stale value indefinitely, with one log line at the first refusal and silence afterwards. A refused key is now left uncommitted and logged, so it is retried every round and a persistent refusal is persistently visible.
+
+### Changed
+
+- **Breaking: `build_graph` requires `instance_locks`.** It replaces rather than merges, and there is no default. The narrowing only ever removes `$settable`, so a table that is quietly empty publishes a writable property that should be read-only: wrong on the wire, and silent. A device with no per-instance settability rules passes `instance_locks={}`.
+- **Breaking: `build_graph` loses `priority_locked_by_relay`.** It copied the lock table and overrode one key, which is the composed predicate a caller now writes itself.
+- **Breaking: `load_profiles` takes `overlays: Sequence[str]`** in place of `overlay: str | None`. Overlays merge in the order given, so a caller composing its list from more than one source can express that; previously only one overlay was reachable.
+- **Breaking: `Publisher.publish` returns the keys that reached the broker**, where it returned the keys it attempted. The two differ exactly when the SDK refuses a value.
+- A profile selecting a `$datatype` the SDK does not model now raises `ProfileValidationError` instead of publishing it as `string`. `$datatype` is a required Homie 5 attribute that consumers validate payloads against, so guessing produces a tree that is confidently wrong rather than obviously broken. An unmodeled *unit* still degrades to omission, which is the behavior Homie allows.
+
+### Added
+
+- `build_graph` takes `instance_formats`, deriving a `$format` that depends on the instance rather than on the capability, and `omit_root_capabilities`, answering which capabilities the root device leaves off for a capability a device publishes only when something else is present. Both are optional.
+- `ebus_devicekit.literal`: the literal form of a published number, declared per property, so the published text is a property of the declaration rather than of whatever float the caller computed. A profile property may carry `literal` (`"integer"`, `"<n>dp"` or `"shortest"`) and `unvalued`.
+- `DeviceInstance.description_name`, for a device whose `$description.name` differs from the label it publishes for itself, with `published_name` resolving the two.
+- An overlay may remove a base capability or property with `null`, per RFC 7396. Removing one the base lacks, or every property of a capability, is an error.
+
 ## [0.1.0] - 2026-12-30
 
 ### Added
