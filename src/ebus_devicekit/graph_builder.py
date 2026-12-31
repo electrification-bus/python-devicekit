@@ -155,7 +155,10 @@ def build_graph(
     ``graph.devices[graph.root_id].refresh_tree()`` into its own. Omitting it is
     silent: the tree publishes correctly on the first connect and never re-announces
     afterwards, so a broker that restarts without persistence serves an empty retained
-    store and consumers see a device that is present and valueless. The specification
+    store and consumers see a device that is present and valueless. An outage reaches
+    the same loss with the broker still holding its store, because the transport's hold
+    for a link that is down is bounded and evicts its oldest entries, so a tree large
+    enough to overflow it loses whatever the hold dropped. The specification
     requires the republish on every successful connection, not only the first
     (framework requirement 15), and for a publish-only capability with no query
     surface, such as a dynamic operating envelope, an empty store reads as a limit

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-31
+
+### Fixed
+
+- The bring-your-own-transport republish obligation was motivated through a broker restarting without persistence alone, in the README and on `build_graph`'s `mqttc` parameter, which reads as an operator event. An ordinary outage loses the same retained topics with the broker's store intact: the transport holds what is published while the link is down, that hold is bounded and evicts its oldest entries, and a tree large enough to overflow it comes back missing whatever the hold dropped. Both cases are answered by the same `refresh_tree()` wiring, which is what the obligation already asked for.
+
 ## [0.2.2] - 2026-12-31
 
 ### Fixed
