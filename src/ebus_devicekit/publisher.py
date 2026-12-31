@@ -33,16 +33,20 @@ class Publisher:
         reached the broker.
 
         Only a property whose ``set_value`` reported success is committed to the diff
-        cache. Committing a refused value would record that the broker holds something
-        it does not, and because the cache is what the next diff compares against, the
-        next round carrying that same value would produce no diff and publish nothing:
-        the topic would keep a stale value indefinitely, with one log line at the moment
-        of the first refusal and silence afterwards. Leaving a refused key uncommitted
-        means the next round retries it and logs again, so a persistent refusal is
-        persistently visible.
+        cache. Committing an unpublished value would record that the broker holds
+        something it does not, and because the cache is what the next diff compares
+        against, the next round carrying that same value would produce no diff and
+        publish nothing: the topic would keep a stale value indefinitely, with one log
+        line at the moment of the first failure and silence afterwards. Leaving the key
+        uncommitted means the next round retries it and logs again, so a persistent
+        failure is persistently visible, and a value that changed while the link was
+        down reaches the broker on reconnect.
 
-        The SDK refuses an outbound value its datatype cannot represent, which is how a
-        value outside a declared ``$format`` arrives here.
+        ``set_value`` returns False for more than one reason. The SDK refuses a value
+        its datatype or ``$format`` cannot represent, and it also returns False when
+        nothing could be sent at all, such as a transport that is not connected. The
+        bool does not distinguish them, so the warning below claims only that the value
+        was not published; the SDK logs its own ``reason=`` naming the specific cause.
         """
         changes = self._differ.diff(bag)
         published: list[tuple[PropertyKey, object]] = []
@@ -52,7 +56,7 @@ class Publisher:
             else:
                 entity_class, instance_id, property_path = key
                 _LOG.warning(
-                    "publish refused: entity_class=%s instance_id=%s property_path=%s "
+                    "not published: entity_class=%s instance_id=%s property_path=%s "
                     "value=%r; not committed, so it is retried next round",
                     entity_class,
                     instance_id,

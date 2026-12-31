@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- `Publisher.publish`'s warning for a value that did not reach the broker reads "not published" where it read "publish refused". `set_value` returns False both for a value whose datatype or `$format` refuses it and for one that could not be sent at all, such as a bring-your-own-transport client that is disconnected, and the bool does not distinguish the two. Naming refusal described a producer error once per unsent value per tick in the case where the producer has nothing to fix; the SDK logs its own `reason=` naming the specific cause.
+
 ## [0.2.1] - 2026-12-31
 
 ### Changed
