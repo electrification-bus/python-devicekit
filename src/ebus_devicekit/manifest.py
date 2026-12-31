@@ -1,9 +1,8 @@
-"""Producer-supplied device identity manifest.
+"""The consumer-supplied declaration of which entity instances exist.
 
-Frozen, immutable declaration of which entity instances exist on a panel. The producer
-hands one to ``Emitter`` at construction; the emitter validates it against the vendored
-mapping descriptors and profiles. Manifest mutations require emitter restart (no live
-mutation API).
+Frozen and immutable: a consumer builds one and hands it to ``build_graph``, which
+validates it against the mapping descriptors and profiles. There is no live mutation
+API, so changing the set of instances means building a new tree.
 """
 
 from __future__ import annotations
@@ -17,6 +16,15 @@ class DeviceInstance:
     instance_id: str
     display_name: str
     metadata: dict[str, str] = field(default_factory=dict)
+    # The device's ``$description.name`` where it differs from ``display_name``.
+    # A device may publish a human label for itself and still announce a different
+    # name on its ``$description``, so the two are separate fields rather than one.
+    description_name: str | None = None
+
+    @property
+    def published_name(self) -> str:
+        """The ``$description.name`` the device publishes."""
+        return self.display_name if self.description_name is None else self.description_name
 
 
 @dataclass(frozen=True, slots=True)

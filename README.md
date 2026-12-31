@@ -5,7 +5,7 @@
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-The producer-side **wire layer** for building [Electrification Bus (eBus)](https://ebus.energy) Homie 5 device trees from declarative data.
+Build [Electrification Bus (eBus)](https://ebus.energy) Homie 5 device trees from declarative data: profiles that select capability properties by name, vendored spec catalogs that supply their types, and mapping descriptors that place them in a tree.
 
 > **Status: pre-release.** Not yet published.
 
@@ -13,7 +13,7 @@ The producer-side **wire layer** for building [Electrification Bus (eBus)](https
 
 [`ebus-sdk`](https://github.com/electrification-bus/python-sdk) implements the specification: `$description`/`$state`, retained topics, value encoding, the LWT, `/set` decode. **You need it. You do not need this.**
 
-`ebus-devicekit` sits on top and supplies one particular *way* of building a producer, from declarative data rather than hand-written Python. It is house style, not protocol. A perfectly conformant eBus producer can be written against the SDK alone.
+`ebus-devicekit` sits on top and supplies one particular *way* of building a publisher, from declarative data rather than hand-written Python. It is house style, not protocol. A perfectly conformant eBus publisher can be written against the SDK alone.
 
 ## What it gives you
 

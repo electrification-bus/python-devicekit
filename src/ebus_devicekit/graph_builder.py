@@ -8,7 +8,7 @@ connection either way.
 
 Exactly one of ``mqtt_cfg`` or ``mqttc`` names that connection: the first has the
 SDK build a client it owns, the second injects one the caller owns and the SDK
-never starts or stops. Construction opens no socket in either case — an owned
+never starts or stops. Construction opens no socket in either case: an owned
 client connects only when ``start_mqtt_client()`` is called, and an injected one
 is the caller's to connect.
 
@@ -19,6 +19,7 @@ elsewhere; this module owns topology + schema only.
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -31,6 +32,17 @@ from ebus_devicekit.mapping_loader import MappingDescriptor, MappingTable
 from ebus_devicekit.profile_loader import Profile, ProfileTable
 
 PropertyKey = tuple[str, str, str]
+
+# A predicate over one instance's metadata, deciding whether that instance publishes a
+# property the profile declares settable. Keyed by (capability, property key).
+InstanceLocks = dict[tuple[str, str], Callable[[dict[str, str]], bool]]
+
+# A function deriving one instance's ``$format`` for a property whose format depends on
+# the instance rather than on the capability. Keyed the same way.
+InstanceFormats = dict[tuple[str, str], Callable[[dict[str, str]], str]]
+
+# Which capabilities to leave off the root device, given the manifest and its root.
+OmitRootCapabilities = Callable[[DeviceManifest, DeviceInstance], frozenset[str]]
 
 
 def _make_property(
@@ -45,9 +57,9 @@ def _make_property(
 ) -> ebus_sdk.Property:
     """Attach one profile-declared property to an SDK node.
 
-    The work is the conditional omission: the SDK reads a spec dict, and an
-    absent unit or format must be missing from it rather than present as None,
-    or the device declares an attribute it does not have.
+    The work is the conditional omission: the SDK reads a spec dict, and an absent unit
+    or format must be MISSING from it rather than present as ``None``, or the device
+    declares an attribute it does not have.
     """
     spec: dict[str, Any] = {"id": key, "name": name, "datatype": datatype}
     if unit is not None:
@@ -88,9 +100,10 @@ def root_entity_class(mapping: MappingTable) -> str:
 def root_instance_of(manifest: DeviceManifest, mapping: MappingTable) -> DeviceInstance:
     """The manifest's single root instance.
 
-    Shared with ``Emitter.lwt_settings``, which has to name the root before a
-    graph exists: a caller-registered Last Will must describe the same device the
-    built tree will publish as, and deriving both from here is what guarantees it.
+    Exposed because a caller needs the root's identity BEFORE a graph exists: a Last
+    Will rides the CONNECT packet, so a caller registering one on its own client has to
+    name the device the built tree will publish as, and deriving both from here is what
+    guarantees they agree.
     """
     root_class = root_entity_class(mapping)
     root_instances = manifest.of_class(root_class)
@@ -106,17 +119,33 @@ def build_graph(
     mapping: MappingTable,
     profiles: ProfileTable,
     *,
+    instance_locks: InstanceLocks,
     mqtt_cfg: dict[str, Any] | None = None,
     mqttc: MqttDeviceTransport | None = None,
+    instance_formats: InstanceFormats | None = None,
+    omit_root_capabilities: OmitRootCapabilities | None = None,
 ) -> BuiltGraph:
     """Build the SDK device tree. No socket opens here.
+
+    ``instance_locks`` is required rather than defaulted, and it REPLACES rather than
+    merges. A profile answers "may this property be settable", which is a statement
+    about the capability; an entry here answers it for the individual instance, from
+    that instance's commissioning metadata. The narrowing only ever removes
+    ``$settable``, so a table that is accidentally empty publishes a writable property
+    that should be read-only: silent, and on the wire. Requiring the argument turns
+    that into a ``TypeError`` at construction, and costs the consumer one line.
+
+    ``instance_formats`` derives a ``$format`` that depends on the instance rather than
+    on the capability. ``omit_root_capabilities`` answers which capabilities the root
+    device leaves off, given the manifest, for a capability a device publishes only
+    when something else is present.
 
     Exactly one of ``mqtt_cfg`` or ``mqttc`` names the root's connection, and
     children share whichever it is:
 
-    - ``mqtt_cfg`` — a broker config dict (``host``/``port``/TLS/auth keys per
+    - ``mqtt_cfg``: a broker config dict (``host``/``port``/TLS/auth keys per
       ebus-mqtt-client) from which the SDK builds and owns a client.
-    - ``mqttc`` — a client the caller already owns, per ebus-sdk's
+    - ``mqttc``: a client the caller already owns, per ebus-sdk's
       bring-your-own-transport contract. The SDK uses it as-is and never starts
       or stops it.
     """
@@ -128,6 +157,7 @@ def build_graph(
         )
 
     graph = BuiltGraph()
+    formats: InstanceFormats = instance_formats or {}
 
     root_class = root_entity_class(mapping)
     root_instance = root_instance_of(manifest, mapping)
@@ -137,14 +167,14 @@ def build_graph(
     root_device = (
         ebus_sdk.Device(
             root_instance.instance_id,
-            name=root_instance.display_name,
+            name=root_instance.published_name,
             type=profiles[root_class].type,
             mqttc=mqttc,
         )
         if mqttc is not None
         else ebus_sdk.Device(
             root_instance.instance_id,
-            name=root_instance.display_name,
+            name=root_instance.published_name,
             type=profiles[root_class].type,
             mqtt_cfg=mqtt_cfg,
         )
@@ -160,6 +190,13 @@ def build_graph(
         entity_class=root_class,
         parent_for_path=None,
         node_id_template=None,
+        omit=(
+            omit_root_capabilities(manifest, root_instance)
+            if omit_root_capabilities is not None
+            else frozenset()
+        ),
+        locks=instance_locks,
+        formats=formats,
     )
 
     # Topologically order non-root descriptors so a descriptor whose
@@ -181,6 +218,8 @@ def build_graph(
                     entity_class=ec,
                     parent_for_path=root_instance,
                     node_id_template=descriptor.placement.node_id_template,
+                    locks=instance_locks,
+                    formats=formats,
                 )
             elif descriptor.placement.kind == "child-of-parent":
                 parent_ec = descriptor.placement.parent_entity_class
@@ -211,7 +250,7 @@ def build_graph(
                     raise ManifestValidationError(
                         f"Cannot place {ec!r} child instance {inst.instance_id!r}: "
                         f"parent device {parent_instance.instance_id!r} not yet built "
-                        f"(topology bug — should have been ordered before this descriptor)"
+                        f"(topology bug: should have been ordered before this descriptor)"
                     )
 
                 # ebus-sdk parents at construction via ``parent=<Device>``; it
@@ -219,7 +258,7 @@ def build_graph(
                 # root/parent itself. No parent_id/root_id/add_child anymore.
                 child = ebus_sdk.Device(
                     inst.instance_id,
-                    name=inst.display_name,
+                    name=inst.published_name,
                     type=profiles[ec].type,
                     parent=parent_device,
                 )
@@ -232,6 +271,8 @@ def build_graph(
                     entity_class=ec,
                     parent_for_path=None,
                     node_id_template=descriptor.placement.node_id_template,
+                    locks=instance_locks,
+                    formats=formats,
                 )
 
     return graph
@@ -253,7 +294,7 @@ def _topo_sort_descriptors(mapping: MappingTable, root_class: str) -> list[Mappi
 
     # Build adjacency: edge parent_ec -> child_ec when child has parent_ec set
     # and parent_ec is itself a non-root descriptor (root parent contributes
-    # no edge — the root device is built unconditionally first).
+    # no edge; the root device is built unconditionally first).
     in_degree: dict[str, int] = {ec: 0 for ec in nodes}
     successors: dict[str, list[str]] = {ec: [] for ec in nodes}
     for ec, descriptor in nodes.items():
@@ -306,8 +347,12 @@ def _attach_profile(
     entity_class: str,
     parent_for_path: DeviceInstance | None,
     node_id_template: str | None,
+    omit: frozenset[str] = frozenset(),
+    locks: InstanceLocks,
+    formats: InstanceFormats,
 ) -> None:
-    """Attach the profile's capabilities + properties to the given device.
+    """Attach the profile's capabilities + properties to the given device,
+    skipping the capabilities named in ``omit``.
 
     For its own device (parent_for_path is None) capability nodes use plain
     capability names. For node-on-parent entities, capability nodes are
@@ -316,9 +361,10 @@ def _attach_profile(
     ``state_transition()`` so the SDK coalesces the description republish into a
     single init->ready cycle instead of flapping per property.
     """
-    single_capability = len(profile.capabilities) == 1
+    capabilities = {name: cap for name, cap in profile.capabilities.items() if name not in omit}
+    single_capability = len(capabilities) == 1
     with device.state_transition():
-        for cap_name, cap in profile.capabilities.items():
+        for cap_name, cap in capabilities.items():
             if parent_for_path is None:
                 node_id = cap_name
             else:
@@ -336,14 +382,46 @@ def _attach_profile(
                     node=node,
                     key=prop_key,
                     name=prop.name,
-                    datatype=_to_sdk_datatype(prop.datatype),
+                    datatype=_to_sdk_datatype(
+                        prop.datatype, where=f"{entity_class} {cap_name}/{prop_key}"
+                    ),
                     unit=_to_sdk_unit(prop.unit),
-                    format_str=prop.format,
-                    settable=prop.settable,
+                    format_str=_format_for(prop.format, instance, cap_name, prop_key, formats),
+                    settable=_settable_for(prop.settable, instance, cap_name, prop_key, locks),
                 )
                 graph.properties[
                     (entity_class, instance.instance_id, f"{cap_name}/{prop_key}")
                 ] = sdk_prop
+
+
+def _settable_for(
+    declared: bool,
+    instance: DeviceInstance,
+    cap_name: str,
+    prop_key: str,
+    locks: InstanceLocks,
+) -> bool:
+    """Narrow a profile's class-level ``settable`` to this instance.
+
+    The narrowing is one-way: a lock can only take ``$settable`` away, never grant it,
+    so a property the profile does not declare settable stays read-only whatever the
+    table says.
+    """
+    locked_by = locks.get((cap_name, prop_key))
+    if not declared or locked_by is None:
+        return declared
+    return not locked_by(instance.metadata)
+
+
+def _format_for(
+    declared: str | None,
+    instance: DeviceInstance,
+    cap_name: str,
+    prop_key: str,
+    formats: InstanceFormats,
+) -> str | None:
+    derive = formats.get((cap_name, prop_key))
+    return declared if derive is None else derive(instance.metadata)
 
 
 def _render_node_id(template: str, instance: DeviceInstance) -> str:
@@ -354,16 +432,33 @@ def _render_node_id(template: str, instance: DeviceInstance) -> str:
     )
 
 
-def _to_sdk_datatype(dt: str) -> ebus_sdk.PropertyDatatype:
-    mapping = {
-        "string": ebus_sdk.PropertyDatatype.STRING,
-        "integer": ebus_sdk.PropertyDatatype.INTEGER,
-        "float": ebus_sdk.PropertyDatatype.FLOAT,
-        "boolean": ebus_sdk.PropertyDatatype.BOOLEAN,
-        "enum": ebus_sdk.PropertyDatatype.ENUM,
-        "json": getattr(ebus_sdk.PropertyDatatype, "JSON", ebus_sdk.PropertyDatatype.STRING),
-    }
-    return mapping.get(dt.lower(), ebus_sdk.PropertyDatatype.STRING)
+def _to_sdk_datatype(dt: str, *, where: str = "") -> ebus_sdk.PropertyDatatype:
+    """Map a Homie datatype string to an ``ebus_sdk.PropertyDatatype``.
+
+    Resolved by value, exactly like ``_to_sdk_unit`` below: ``PropertyDatatype``
+    is a str-enum whose *value* is the Homie wire string, so this is correct by
+    construction for every datatype the SDK models, now and as it gains more.
+
+    This was a hand-maintained name table until it was not. It listed six of the
+    SDK's nine datatypes, and anything else fell through a silent
+    ``.get(dt, STRING)`` default, so ``datetime``, ``duration`` and ``color``
+    published as ``string``. The vendored ``catalogs/grid.json`` already carries
+    two ``datetime`` properties, so the only thing standing between that and the
+    wire was nobody having selected one yet.
+
+    Unlike an unmodeled unit, an unmodeled datatype does not degrade: ``$datatype``
+    is a required Homie 5 attribute that consumers validate payloads against, so
+    guessing ``string`` produces a tree that is confidently wrong rather than
+    obviously broken. Raise instead.
+    """
+    try:
+        return ebus_sdk.PropertyDatatype(dt.lower())
+    except ValueError as exc:
+        known = ", ".join(sorted(m.value for m in ebus_sdk.PropertyDatatype))
+        raise ProfileValidationError(
+            f"{where or 'profile property'}: datatype {dt!r} is not one the SDK "
+            f"models ({known}); it cannot be published as a Homie $datatype"
+        ) from exc
 
 
 def _to_sdk_unit(unit: str | None) -> ebus_sdk.Unit | None:

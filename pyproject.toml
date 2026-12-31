@@ -13,14 +13,14 @@ name = "ebus-devicekit"
 # dynamically below). Bump it in ONE place; publish.yml fails the release if the
 # git tag disagrees. Matches the convention across the eBus family.
 dynamic = ["version"]
-description = "Producer-side wire layer for eBus: declarative profiles, spec-catalog hydration, device-graph building, diff-only publishing"
+description = "Build eBus Homie 5 device trees from declarative profiles, vendored spec catalogs and mapping descriptors, on top of ebus-sdk"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [
     {name = "Clark Communications Corporation"},
 ]
-keywords = ["homie", "homie5", "mqtt", "iot", "ebus", "energy", "publisher", "producer"]
+keywords = ["homie", "homie5", "mqtt", "iot", "ebus", "energy", "publisher", "homie-publisher"]
 # `requires-python` is what pip enforces; these are what PyPI indexes and what the
 # README's Python badge reads. Kept in step with the floor above, not with the CI
 # matrix, which tests the ends of the range (3.11 and 3.14) rather than every point
