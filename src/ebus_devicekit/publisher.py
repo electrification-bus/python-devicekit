@@ -1,36 +1,63 @@
-"""Wire publisher — the per-tick diff/publish loop over the SDK device tree.
+"""The diff-only publish loop over the SDK device tree.
 
-The emitter hands the publisher a ``PropertyBag`` of this tick's full property
-values. The publisher diffs against the prior tick and, for each changed
-property, calls its ebus-sdk ``Property.set_value``: the SDK encodes the value
-and publishes the retained topic through the root device's shared MQTT client.
+A consumer hands the publisher a ``PropertyBag`` holding this round's full property
+values. The publisher diffs against the previous round and, for each changed property,
+calls its ebus-sdk ``Property.set_value``: the SDK encodes the value and publishes the
+retained topic through the root device's shared MQTT client.
 
-Encoding and topic construction are the SDK's job now; this module owns the
-diff-only guarantee (only changed properties are re-published) and the fan-out.
-The ``None``-skip in ``BagBuilder.build`` means a bag never carries ``None``, so
-``set_value`` is never asked to retract a topic here.
+Encoding and topic construction are the SDK's. This module owns the diff-only guarantee
+(only changed properties are re-published), the fan-out, and the rule that the cache
+records what the broker actually holds.
 """
 
 from __future__ import annotations
 
+import logging
+
 from ebus_devicekit.graph_builder import BuiltGraph
 from ebus_devicekit.property_bag import PropertyBag, PropertyDiffer, PropertyKey
 
+_LOG = logging.getLogger(__name__)
+
 
 class Publisher:
-    """Owns the diff/publish loop. Consumers hand it a ``PropertyBag``; it
-    computes the delta against the prior tick and publishes each change via the
-    property's ``set_value``."""
+    """Owns the diff/publish loop. Consumers hand it a ``PropertyBag``; it computes the
+    delta against the previous round and publishes each change via ``set_value``."""
 
     def __init__(self, graph: BuiltGraph) -> None:
         self._graph = graph
         self._differ = PropertyDiffer(all_keys=tuple(graph.properties.keys()))
 
     def publish(self, bag: PropertyBag) -> list[PropertyKey]:
-        """Publish every property changed since the last call. Returns the list
-        of changed keys (the diff) for observability and tests."""
+        """Publish every property changed since the last call, and return the keys that
+        reached the broker.
+
+        Only a property whose ``set_value`` reported success is committed to the diff
+        cache. Committing a refused value would record that the broker holds something
+        it does not, and because the cache is what the next diff compares against, the
+        next round carrying that same value would produce no diff and publish nothing:
+        the topic would keep a stale value indefinitely, with one log line at the moment
+        of the first refusal and silence afterwards. Leaving a refused key uncommitted
+        means the next round retries it and logs again, so a persistent refusal is
+        persistently visible.
+
+        The SDK refuses an outbound value its datatype cannot represent, which is how a
+        value outside a declared ``$format`` arrives here.
+        """
         changes = self._differ.diff(bag)
+        published: list[tuple[PropertyKey, object]] = []
         for key, value in changes:
-            self._graph.properties[key].set_value(value)
-        self._differ.commit(changes)
-        return [key for key, _ in changes]
+            if self._graph.properties[key].set_value(value):
+                published.append((key, value))
+            else:
+                entity_class, instance_id, property_path = key
+                _LOG.warning(
+                    "publish refused: entity_class=%s instance_id=%s property_path=%s "
+                    "value=%r; not committed, so it is retried next round",
+                    entity_class,
+                    instance_id,
+                    property_path,
+                    value,
+                )
+        self._differ.commit(published)
+        return [key for key, _ in published]
