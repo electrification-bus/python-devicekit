@@ -62,13 +62,16 @@ Issues = "https://github.com/electrification-bus/python-devicekit/issues"
 path = "src/ebus_devicekit/__init__.py"
 
 [tool.hatch.build.targets.wheel]
-# `packages` already carries everything under the package directory, including the
-# YAML/JSON wire data (profiles, mapping, catalogs). A `force-include` table naming
-# those same trees re-adds each file at a path the archive already holds, which
-# hatchling treats as fatal ("A second file is being added to the wheel archive at
-# the same path"), so the wheel could never build. Tests exercise the source tree
-# and so never caught it. If a data directory ever needs to live outside the
-# package, force-include is the right tool; re-adding what `packages` covers is not.
+# `packages` already carries everything under the package directory. A
+# `force-include` table naming a tree it already covers re-adds each file at a path
+# the archive holds, which hatchling treats as fatal ("A second file is being added
+# to the wheel archive at the same path"), so the wheel could never build; the
+# sibling simulator shipped four releases that way, because its tests exercise the
+# source tree and so could not catch it. If a data directory ever needs to live
+# outside the package, force-include is the right tool; re-adding what `packages`
+# covers is not. This package ships no data directory: each consumer vendors its own
+# spec catalogs and passes the path, which is what keeps their specification
+# reconciliation cadences independent.
 packages = ["src/ebus_devicekit"]
 
 # The sdist excludes the agent/issue-tracker symlinks into the shadow repo. They are
