@@ -1,5 +1,6 @@
 # ebus-devicekit
 
+[![PyPI](https://img.shields.io/pypi/v/ebus-devicekit.svg)](https://pypi.org/project/ebus-devicekit/)
 [![CI](https://github.com/electrification-bus/python-devicekit/actions/workflows/ci.yaml/badge.svg)](https://github.com/electrification-bus/python-devicekit/actions/workflows/ci.yaml)
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
@@ -7,7 +8,13 @@
 
 Build [Electrification Bus (eBus)](https://ebus.energy) Homie 5 device trees from declarative data: profiles that select capability properties by name, vendored spec catalogs that supply their types, and mapping descriptors that place them in a tree.
 
-> **Status: pre-release.** Not yet published.
+## Install
+
+```bash
+uv add ebus-devicekit     # or: pip install ebus-devicekit
+```
+
+Requires Python 3.11+ and brings `ebus-sdk` with it. The import package is `ebus_devicekit`.
 
 ## What this is, and what it is not
 
