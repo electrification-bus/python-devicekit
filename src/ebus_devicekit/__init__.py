@@ -1,4 +1,4 @@
-"""ebus-devicekit — the producer-side wire layer for building eBus Homie device trees.
+"""ebus-devicekit: building eBus Homie 5 device trees from declarative data.
 
 `ebus-sdk` implements the specification: `$description`/`$state`, retained topics,
 value encoding, the LWT, `/set` decode. This package sits on top of it and supplies
@@ -26,7 +26,7 @@ consumer. Consumers vendor their own spec catalogs and pass the directories
 explicitly, which keeps their specification reconciliation cadences independent.
 
 Deliberately NOT here: device lifecycle (connect, teardown, transport ownership,
-the will), which belongs to `ebus-sdk` — see python-sdk#46 — and any domain
+the will), which belongs to `ebus-sdk` (see python-sdk#46), and any domain
 knowledge about a particular device class.
 """
 
@@ -38,7 +38,17 @@ from ebus_devicekit.exceptions import (
     ProfileValidationError,
     WireError,
 )
-from ebus_devicekit.graph_builder import BuiltGraph, PropertyKey, build_graph
+from ebus_devicekit.graph_builder import (
+    BuiltGraph,
+    InstanceFormats,
+    InstanceLocks,
+    OmitRootCapabilities,
+    PropertyKey,
+    build_graph,
+    root_entity_class,
+    root_instance_of,
+)
+from ebus_devicekit.literal import LiteralForm, LiteralKind, format_literal, parse_literal_form
 from ebus_devicekit.manifest import DeviceInstance, DeviceManifest
 from ebus_devicekit.mapping_loader import MappingDescriptor, MappingTable, load_mapping_table
 from ebus_devicekit.profile_loader import (
@@ -66,10 +76,15 @@ __all__ = [
     "BuiltGraph",
     "DeviceInstance",
     "DeviceManifest",
+    "InstanceFormats",
+    "InstanceLocks",
+    "LiteralForm",
+    "LiteralKind",
     "ManifestValidationError",
     "MappingDescriptor",
     "MappingTable",
     "MissingSetterError",
+    "OmitRootCapabilities",
     "Profile",
     "ProfileCapability",
     "ProfileProperty",
@@ -85,7 +100,11 @@ __all__ = [
     "__version__",
     "build_graph",
     "check_setter_coverage",
+    "format_literal",
     "load_mapping_table",
     "load_profiles",
     "make_set_callback",
+    "parse_literal_form",
+    "root_entity_class",
+    "root_instance_of",
 ]
