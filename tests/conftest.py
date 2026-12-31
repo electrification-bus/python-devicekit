@@ -11,9 +11,22 @@ QoS is 2 (the eBus convention default), not the pre-migration ``bytes``/QoS-1.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+
+from ebus_devicekit import (
+    BuiltGraph,
+    DeviceInstance,
+    DeviceManifest,
+    PropertyBag,
+    Publisher,
+    build_graph,
+    load_mapping_table,
+    load_profiles,
+)
 
 
 def effective_retained(published: list[tuple[str, str, int, bool]]) -> dict[str, str]:
@@ -108,3 +121,71 @@ def mock_paho() -> object:
 def rec(mock_paho: MagicMock) -> PahoRecorder:
     """Recorder over the mocked paho client, for wire-level assertions."""
     return PahoRecorder(mock_paho)
+
+
+STATE = ("thing", "t1", "status/state")
+
+
+@pytest.fixture
+def graph(tmp_path: Path) -> BuiltGraph:
+    """A one-device tree whose single property is an enum of three values, with the
+    root's client started."""
+    catalogs, profiles_dir, mapping_dir = (tmp_path / d for d in ("c", "p", "m"))
+    for directory in (catalogs, profiles_dir, mapping_dir):
+        directory.mkdir()
+    (catalogs / "status.json").write_text(
+        json.dumps(
+            {
+                "capability": "status",
+                "properties": {
+                    "state": {
+                        "name": "State",
+                        "datatype": "enum",
+                        "format": "UNKNOWN,OPEN,CLOSED",
+                    }
+                },
+            }
+        )
+    )
+    (profiles_dir / "thing.json").write_text(
+        json.dumps(
+            {
+                "$version": 1,
+                "type": "energy.ebus.device.thing",
+                "capabilities": {"status": {"type": "status", "properties": {"state": {}}}},
+            }
+        )
+    )
+    (mapping_dir / "thing.yaml").write_text(
+        "entity_class: thing\nprofile: thing\nprofile_version: 1\n"
+        "placement:\n  kind: root-device\n"
+        "wire:\n  device_id_source: self\n  property_path_template: '{capability}/{property}'\n"
+        "display:\n  name_template: '{display_name}'\n  fallback_name_template: '{instance_id}'\n"
+        "discovery:\n  $description_owner: self\n  state_owner: self\n"
+    )
+    profiles = load_profiles(profiles_dir, catalog_dir=catalogs)
+    mapping = load_mapping_table(mapping_dir)
+    manifest = DeviceManifest(
+        instances=(DeviceInstance(entity_class="thing", instance_id="t1", display_name="Thing"),)
+    )
+    built = build_graph(manifest, mapping, profiles, instance_locks={}, mqtt_cfg={})
+    # ebus-mqtt-client holds every publish issued before the link is up and flushes it
+    # on connect, so a tree whose client was never started publishes nothing at all.
+    built.devices[built.root_id].start_mqtt_client()
+    return built
+
+
+@pytest.fixture
+def published(graph: BuiltGraph) -> Publisher:
+    """A publisher over that tree."""
+    return Publisher(graph)
+
+
+def bag(value: str) -> PropertyBag:
+    bag_ = PropertyBag(values={})
+    bag_.set(*STATE, value)
+    return bag_
+
+
+def topic(rec: PahoRecorder) -> str | None:
+    return rec.retained.get("ebus/5/t1/status/state")

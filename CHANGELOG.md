@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- Documentation claimed that `set_value` returns False for a transport that is not connected, and credited the uncommitted-key retry with getting a value published across an outage. `ebus-mqtt-client` sets `is_running` in `start()` and clears it in `stop()`, so a link that drops under a started client leaves the SDK's gate open: the client holds the publish, newest value per retained topic, flushes it on the next connect, and `set_value` reports success. An outage therefore appears among `Publisher.publish`'s returned keys rather than among its warnings, and the keys it returns are the ones `set_value` accepted rather than the ones the broker holds. Affected `Publisher.publish`'s docstring, the module docstring and the README.
+- Documentation claimed that `set_value` returns False for a transport that is not connected, and credited the uncommitted-key retry with getting a value published across an outage. `ebus-mqtt-client` sets `is_running` in `start()` and clears it in `stop()`, so a link that drops under a started client leaves the SDK's gate open: the client holds the publish, newest value per retained topic, flushes it on the next connect, and `set_value` reports success. An outage therefore appears among `Publisher.publish`'s returned keys rather than among its warnings, and the keys it returns are the ones `set_value` accepted rather than the ones the broker holds. Affected `Publisher.publish`'s docstring, the module docstring, the README and the 0.2.0 entry below, each corrected here and pinned by tests that fail if a dropped link reaches the publisher as a failure.
 
 ### Changed
 
@@ -29,7 +29,7 @@ Refreshed from the sibling publisher this package was extracted from, whose copy
 - **Breaking: `build_graph` requires `instance_locks`.** It replaces rather than merges, and there is no default. The narrowing only ever removes `$settable`, so a table that is quietly empty publishes a writable property that should be read-only: wrong on the wire, and silent. A device with no per-instance settability rules passes `instance_locks={}`.
 - **Breaking: `build_graph` loses `priority_locked_by_relay`.** It copied the lock table and overrode one key, which is the composed predicate a caller now writes itself.
 - **Breaking: `load_profiles` takes `overlays: Sequence[str]`** in place of `overlay: str | None`. Overlays merge in the order given, so a caller composing its list from more than one source can express that; previously only one overlay was reachable.
-- **Breaking: `Publisher.publish` returns the keys that reached the broker**, where it returned the keys it attempted. The two differ exactly when the SDK refuses a value.
+- **Breaking: `Publisher.publish` returns the keys `set_value` accepted**, where it returned the keys it attempted. They differ for a value whose datatype or `$format` the SDK refuses, and for any value offered through a root whose client was never started or has been stopped.
 - A profile selecting a `$datatype` the SDK does not model now raises `ProfileValidationError` instead of publishing it as `string`. `$datatype` is a required Homie 5 attribute that consumers validate payloads against, so guessing produces a tree that is confidently wrong rather than obviously broken. An unmodeled *unit* still degrades to omission, which is the behavior Homie allows.
 
 ### Added
