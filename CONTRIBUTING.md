@@ -24,7 +24,7 @@ A change is done when, in the same PR:
 - **Types its signatures name are reachable.** A public parameter annotated with a type a caller cannot import from `ebus_devicekit` forces them to depend on `ebus_sdk` directly, which is what a seam exists to spare them.
 - **It carries its `CHANGELOG.md` entry**, under `[Unreleased]` or a version heading.
 - **New behavior has a test that fails without it.** Say so in the PR, and say which. A test that passes against the previous commit is not evidence.
-- **A test asserts the wire, not the model.** A publish that the SDK refused is invisible to an assertion that stops at the producer's own state, which is precisely how a silently stale topic survives a green suite.
+- **A test asserts the wire, not the model.** A publish that the SDK refused is invisible to an assertion that stops at the publisher's own state, which is precisely how a silently stale topic survives a green suite.
 - **Caller obligations are written down where the caller will look.** If correct use requires the caller to do something, a `#` comment in our source does not reach them.
 
 ## Local development

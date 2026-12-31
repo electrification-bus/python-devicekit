@@ -2,7 +2,7 @@
 
 `ebus-sdk` implements the specification: `$description`/`$state`, retained topics,
 value encoding, the LWT, `/set` decode. This package sits on top of it and supplies
-one particular *way* of building a producer, from declarative data rather than from
+one particular *way* of building a publisher, from declarative data rather than from
 hand-written Python:
 
 - **Profiles + vendored catalogs.** A profile selects capability properties by name;
@@ -20,7 +20,7 @@ hand-written Python:
   construction when a settable property has no handler, and per-datatype payload
   coercion.
 
-None of this is normative. A conformant eBus producer can be written against
+None of this is normative. A conformant eBus publisher can be written against
 `ebus-sdk` alone; this is house style, held in one place rather than copied per
 consumer. Consumers vendor their own spec catalogs and pass the directories
 explicitly, which keeps their specification reconciliation cadences independent.

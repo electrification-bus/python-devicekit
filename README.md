@@ -13,7 +13,7 @@ Build [Electrification Bus (eBus)](https://ebus.energy) Homie 5 device trees fro
 
 [`ebus-sdk`](https://github.com/electrification-bus/python-sdk) implements the specification: `$description`/`$state`, retained topics, value encoding, the LWT, `/set` decode. **You need it. You do not need this.**
 
-`ebus-devicekit` sits on top and supplies one particular *way* of building a producer, from declarative data rather than hand-written Python. It is house style, not protocol. A perfectly conformant eBus producer can be written against the SDK alone.
+`ebus-devicekit` sits on top and supplies one particular *way* of building a publisher, from declarative data rather than hand-written Python. It is house style, not protocol. A perfectly conformant eBus publisher can be written against the SDK alone.
 
 ## What it gives you
 

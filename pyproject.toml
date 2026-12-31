@@ -20,7 +20,7 @@ license-files = ["LICENSE"]
 authors = [
     {name = "Clark Communications Corporation"},
 ]
-keywords = ["homie", "homie5", "mqtt", "iot", "ebus", "energy", "publisher", "producer"]
+keywords = ["homie", "homie5", "mqtt", "iot", "ebus", "energy", "publisher", "homie-publisher"]
 # `requires-python` is what pip enforces; these are what PyPI indexes and what the
 # README's Python badge reads. Kept in step with the floor above, not with the CI
 # matrix, which tests the ends of the range (3.11 and 3.14) rather than every point
