@@ -13,7 +13,7 @@ name = "ebus-devicekit"
 # dynamically below). Bump it in ONE place; publish.yml fails the release if the
 # git tag disagrees. Matches the convention across the eBus family.
 dynamic = ["version"]
-description = "Producer-side wire layer for eBus: declarative profiles, spec-catalog hydration, device-graph building, diff-only publishing"
+description = "Build eBus Homie 5 device trees from declarative profiles, vendored spec catalogs and mapping descriptors, on top of ebus-sdk"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
