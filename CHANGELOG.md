@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-31
+
+### Changed
+
+- **Accepts `ebus-sdk` 0.29 as well as 0.28** (`>=0.28,<0.30`). The previous cap excluded 0.29 for no recorded reason, under a comment saying as much, and that was enough to make this package uninstallable alongside a publisher that needed 0.29's teardown API. A cap on a library binds every consumer for the life of the release, so it is worth only what it records: both ends of this one are verified, with the suite, `ruff` and `mypy --strict` run against 0.28.0 and against 0.29.0. Nothing 0.29 changed is surface this package touches, which is why the range widens rather than moves.
+
 ## [0.2.0] - 2026-12-30
 
 Refreshed from the sibling publisher this package was extracted from, whose copy had moved on, and every device-specific decision that copy carried is now an argument.

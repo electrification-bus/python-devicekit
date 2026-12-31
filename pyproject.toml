@@ -46,7 +46,7 @@ dependencies = [
     # It matters more here than in an application, because a library's cap binds
     # every consumer for the life of the release. Raise it deliberately, once this
     # suite has run against that minor.
-    "ebus-sdk>=0.28,<0.29",
+    "ebus-sdk>=0.28,<0.30",
     "pyyaml>=6.0",
 ]
 
