@@ -21,10 +21,9 @@ hand-written Python:
   coercion.
 
 None of this is normative. A conformant eBus producer can be written against
-`ebus-sdk` alone; this is house style, extracted so that sibling simulators share
-one implementation rather than diverging copies. Consumers vendor their own spec
-catalogs and pass the directories explicitly, which keeps their specification
-reconciliation cadences independent.
+`ebus-sdk` alone; this is house style, held in one place rather than copied per
+consumer. Consumers vendor their own spec catalogs and pass the directories
+explicitly, which keeps their specification reconciliation cadences independent.
 
 Deliberately NOT here: device lifecycle (connect, teardown, transport ownership,
 the will), which belongs to `ebus-sdk` — see python-sdk#46 — and any domain

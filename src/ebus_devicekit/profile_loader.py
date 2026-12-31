@@ -4,14 +4,15 @@ The base ``profiles/*.json`` are *selections*: per device, which capabilities + 
 property keys it publishes, each carrying its presentation ``name`` (+ optional
 ``settable`` override, or a ``datatype`` override for a legal narrowing). A property's
 ``datatype``/``unit``/``format`` come from the vendored spec capability catalogs
-(``catalogs/*.json``, copies of ``../specification`` ``capabilities/*.json``), so the
+(``catalogs/*.json``, copies of the specification's ``capabilities/*.json``), so the
 wire type contract is single-sourced from the spec and cannot silently drift. A
-property with no spec-catalog home (pv ``nominal-power``, the SPAN-vendor extras)
-carries a full inline definition instead, which hydration uses as-is.
+property the catalogs have no home for, such as a vendor extension, carries a full
+inline definition instead, which hydration uses as-is.
 
-``variant='span'`` (the default) deep-merges the ``profiles/span/*.json`` overlay (the
-SPAN-vendor-specific surface + conformance-latitude overrides) onto the base;
-``variant='reference'`` loads the spec-conformant base only.
+An ``overlay`` names a subdirectory of the profile directory whose partial profiles
+deep-merge over the base, which is how a vendor's own surface and its
+conformance-latitude overrides are expressed without editing the base selection.
+Loading with no overlay yields the spec-conformant base alone.
 """
 
 from __future__ import annotations
@@ -78,14 +79,14 @@ def load_profiles(
     cannot drift from the specification by hand-copying a datatype.
 
     ``overlay`` names a subdirectory of ``directory`` holding vendor deviations to
-    deep-merge over the base (``overlay="span"`` reads ``<directory>/span/*.json``).
+    deep-merge over the base (``overlay="acme"`` reads ``<directory>/acme/*.json``).
     It is a plain string rather than an enum on purpose: a shared library must not
     carry one vendor's name in the type signature of every consumer that imports it.
     """
     catalogs = _load_catalogs(catalog_dir)
     overlay_dir = directory / overlay if overlay else None
     table = ProfileTable()
-    for path in sorted(directory.glob("*.json")):  # base only; the span/ subdir is not matched
+    for path in sorted(directory.glob("*.json")):  # base only; an overlay subdir is not matched
         entity_class = path.stem
         raw = json.loads(path.read_text())
         if overlay_dir is not None:
@@ -196,8 +197,8 @@ def _hydrate_property(
     """Resolve a property entry to a ProfileProperty.
 
     An entry carrying its own ``datatype`` is a self-contained definition (a legacy
-    full profile, or a non-cataloged property like pv ``nominal-power`` or a SPAN
-    extra) and the catalog is ignored. An entry WITHOUT a ``datatype`` is a light
+    full profile, or a property the catalogs have no home for, such as a vendor
+    extension) and the catalog is ignored. An entry WITHOUT a ``datatype`` is a light
     selection: ``datatype``/``unit``/``format``/``settable`` come from the catalog,
     with ``name`` (and any explicit ``settable`` override) taken from the selection.
     A selection with no catalog home is an error."""
