@@ -148,6 +148,18 @@ def build_graph(
     - ``mqttc``: a client the caller already owns, per ebus-sdk's
       bring-your-own-transport contract. The SDK uses it as-is and never starts
       or stops it.
+
+    **A caller passing ``mqttc`` owns the reconnect republish.** The SDK re-announces
+    the whole retained tree from its own on-connect handler, and an injected client
+    has no such handler for it to reach, so the caller wires
+    ``graph.devices[graph.root_id].refresh_tree()`` into its own. Omitting it is
+    silent: the tree publishes correctly on the first connect and never re-announces
+    afterwards, so a broker that restarts without persistence serves an empty retained
+    store and consumers see a device that is present and valueless. The specification
+    requires the republish on every successful connection, not only the first
+    (framework requirement 15), and for a publish-only capability with no query
+    surface, such as a dynamic operating envelope, an empty store reads as a limit
+    the issuer never sent.
     """
     if (mqtt_cfg is None) == (mqttc is None):
         raise ManifestValidationError(

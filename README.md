@@ -77,9 +77,11 @@ publisher.publish(bag)
 
 `overlays` is a sequence of plain strings rather than an enum, and the order is yours: a shared library must not carry one vendor's vocabulary in the type signature of every consumer that imports it.
 
-## Four things that catch consumers
+## Five things that catch consumers
 
 **`instance_locks` is required, and `{}` is a real answer.** A profile says whether a capability's property *may* be settable; a lock answers it for one instance, from that instance's commissioning metadata. The narrowing only ever removes `$settable`, so a table that is accidentally empty publishes a writable property that should be read-only, which is wrong on the wire and silent. Requiring the argument makes forgetting it a `TypeError` instead. A device with no per-instance rules passes `{}` deliberately.
+
+**Bringing your own MQTT client means owning the reconnect republish.** `build_graph` takes either `mqtt_cfg`, where the SDK builds and owns a client, or `mqttc`, where you inject one it never starts or stops. On the second path the SDK's own on-connect handler never runs, so nothing re-announces the retained tree after a broker reconnect, and you wire `graph.devices[graph.root_id].refresh_tree()` into your own handler. Omitting it fails silently in the worst direction: the first connect publishes correctly, and a broker that later restarts without persistence serves an empty retained store while your publisher believes it has already said everything. The specification requires the republish on every successful connection rather than only the first, and for a publish-only capability with no query surface, an empty store reads as a value the issuer never sent rather than as missing data.
 
 **The manifest types are this package's.** `DeviceInstance` and `DeviceManifest` live in `ebus_devicekit.manifest`, not only the modules a consumer thinks of as "the wire layer". A consumer adopting this package deletes its own copies of them too.
 
