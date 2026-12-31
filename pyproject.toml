@@ -41,7 +41,12 @@ classifiers = [
 ]
 requires-python = ">=3.11"
 dependencies = [
-    "ebus-sdk>=0.19,<0.20",
+    # The cap is a convention rather than a recorded incompatibility: ebus-sdk is
+    # 0.x, where a minor release may break API, so it defaults to the next minor.
+    # It matters more here than in an application, because a library's cap binds
+    # every consumer for the life of the release. Raise it deliberately, once this
+    # suite has run against that minor.
+    "ebus-sdk>=0.28,<0.29",
     "pyyaml>=6.0",
 ]
 
