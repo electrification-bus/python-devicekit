@@ -65,9 +65,9 @@ path = "src/ebus_devicekit/__init__.py"
 # `packages` already carries everything under the package directory. A
 # `force-include` table naming a tree it already covers re-adds each file at a path
 # the archive holds, which hatchling treats as fatal ("A second file is being added
-# to the wheel archive at the same path"), so the wheel could never build; the
-# sibling simulator shipped four releases that way, because its tests exercise the
-# source tree and so could not catch it. If a data directory ever needs to live
+# to the wheel archive at the same path"), so the wheel could never build. A test
+# suite reads the source tree and so says nothing about the archive, which is why
+# publish.yml asserts the wheel's contents. If a data directory ever needs to live
 # outside the package, force-include is the right tool; re-adding what `packages`
 # covers is not. This package ships no data directory: each consumer vendors its own
 # spec catalogs and passes the path, which is what keeps their specification
