@@ -1,10 +1,10 @@
 # ebus-devicekit
 
-[![PyPI](https://img.shields.io/pypi/v/ebus-devicekit.svg)](https://pypi.org/project/ebus-devicekit/)
+[![PyPI](https://img.shields.io/pypi/v/ebus-devicekit)](https://pypi.org/project/ebus-devicekit/)
 [![CI](https://github.com/electrification-bus/python-devicekit/actions/workflows/ci.yaml/badge.svg)](https://github.com/electrification-bus/python-devicekit/actions/workflows/ci.yaml)
-[![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
+[![Python versions](https://img.shields.io/pypi/pyversions/ebus-devicekit.svg)](https://pypi.org/project/ebus-devicekit/)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Build [Electrification Bus (eBus)](https://ebus.energy) Homie 5 device trees from declarative data: profiles that select capability properties by name, vendored spec catalogs that supply their types, and mapping descriptors that place them in a tree.
 
@@ -18,9 +18,13 @@ Requires Python 3.11+ and brings `ebus-sdk` with it. The import package is `ebus
 
 ## What this is, and what it is not
 
-[`ebus-sdk`](https://github.com/electrification-bus/python-sdk) implements the specification: `$description`/`$state`, retained topics, value encoding, the LWT, `/set` decode. **You need it. You do not need this.**
+Any eBus implementation in Python, device-role or controller-role, almost certainly wants [`ebus-sdk`](https://github.com/electrification-bus/python-sdk). It implements the specification: `$description`/`$state`, retained topics, value encoding, the Last Will, `/set` decode. It is the dependency you cannot do without, and a fully conformant eBus publisher can be written against it alone.
 
-`ebus-devicekit` sits on top and supplies one particular *way* of building a publisher, from declarative data rather than hand-written Python. It is house style, not protocol. A perfectly conformant eBus publisher can be written against the SDK alone.
+This package is narrower, and most implementations do not want it. It is for a device-role publisher that would rather **describe** its device than **construct** it: one whose capabilities, properties, node placement and topic shape are declared in JSON and YAML that the package reads, instead of assembled in Python that a developer writes and maintains per device.
+
+That trade is worth making when the description is the thing that changes. A profile selects capability properties by name and the vendored spec catalogs supply their types, so adding a property is an edit to data rather than to code, and a selection cannot drift from the specification by hand-copying a datatype. It is not worth making for a device whose tree is small, fixed, or best expressed directly; for that, build the `Device` yourself and skip this entirely.
+
+Nothing here is normative, and nothing here is protocol. It is one way of building a publisher, held in one place so that several publishers share it.
 
 ## What it gives you
 
@@ -92,12 +96,33 @@ publisher.publish(bag)
 
 **Bringing your own MQTT client means owning the reconnect republish.** `build_graph` takes either `mqtt_cfg`, where the SDK builds and owns a client, or `mqttc`, where you inject one it never starts or stops. On the second path the SDK's own on-connect handler never runs, so nothing re-announces the retained tree after a broker reconnect, and you wire `graph.devices[graph.root_id].refresh_tree()` into your own handler. Omitting it fails silently in the worst direction: the first connect publishes correctly, and a broker that later restarts without persistence serves an empty retained store while your publisher believes it has already said everything. The specification requires the republish on every successful connection rather than only the first, and for a publish-only capability with no query surface, an empty store reads as a value the issuer never sent rather than as missing data.
 
-**The manifest types are this package's.** `DeviceInstance` and `DeviceManifest` live in `ebus_devicekit.manifest`, not only the modules a consumer thinks of as "the wire layer". A consumer adopting this package deletes its own copies of them too.
+**You declare your instances with this package's types.** `DeviceInstance` and `DeviceManifest` come from `ebus_devicekit.manifest`, and `build_graph` takes them; there is no protocol or duck-typed shape to implement instead. Each instance carries a free-form `metadata` dict, which is where your own commissioning facts live and what the seams below are handed when they answer a question about one instance.
 
 **`Publisher.publish` returns what reached the broker**, not what it attempted. The two differ exactly when the SDK refuses a value, which is how a value outside a declared `$format` arrives. A refused key is deliberately not committed, so it is retried on the next round and logged each time, rather than cached as published and silently going stale.
 
 **Import this package's types from this package.** Re-exporting `ProfileTable` or `MappingTable` through your own module fails `mypy --strict` with "does not explicitly export attribute", and the fix is the better architecture anyway, since re-exporting them claims an ownership you do not have. Note that a `src`-scoped mypy run will not catch it if the re-export is only reached from your tests.
 
+## Releases
+
+See [CHANGELOG.md](CHANGELOG.md). 0.2.0 refreshed the package from the publisher it was extracted from and contains breaking changes to `build_graph` and `load_profiles`; read that entry before upgrading from 0.1.x.
+
+## Releasing
+
+The version has a single source of truth: `__version__` in `src/ebus_devicekit/__init__.py`. `pyproject.toml` reads it dynamically via `[tool.hatch.version]`, so the two cannot drift. To cut a release:
+
+1. Bump `__version__` in `src/ebus_devicekit/__init__.py` (the only place), and finalize the `CHANGELOG.md` entry under a matching `## [X.Y.Z]` heading.
+2. Commit it: `git commit -am "release: X.Y.Z"`.
+3. Tag it to match, `v`-prefixed: `git tag vX.Y.Z`.
+4. Push the tag: `git push origin vX.Y.Z` (a plain `git push` does not trigger a release).
+
+Pushing a `v*` tag runs the publish workflow, which re-runs the full gate set against the tag, verifies the tag equals `v` + `__version__` (a mismatch fails the run before anything is published), builds the sdist and wheel, asserts the wheel carries every module and `py.typed`, publishes to PyPI via Trusted Publishing, and mirrors the release to GitHub Releases using the tag's changelog section.
+
+Moving the `ebus-sdk` range is a release in itself and is held to evidence: run the gates against both ends before changing either. A cap on a library binds every consumer for the life of the release.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to file Discussions, Issues and pull requests. Protocol behavior belongs in [`ebus-sdk`](https://github.com/electrification-bus/python-sdk), and device lifecycle with it; normative behavior tracks the [Electrification Bus specification](https://github.com/electrification-bus/specification). Nothing here may carry a consumer's vocabulary.
+
 ## License
 
-MIT. See [LICENSE](https://github.com/electrification-bus/python-devicekit/blob/main/LICENSE).
+MIT License. Copyright (c) 2026 Bill Flood, Clark Communications Corporation. See [LICENSE](LICENSE).
