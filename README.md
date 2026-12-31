@@ -67,6 +67,8 @@ graph = build_graph(
     instance_locks={},       # see below: required, and empty is a real answer
     mqtt_cfg={"host": "127.0.0.1", "port": 1883},
 )
+# Connecting and tearing down are the SDK's, reached through the devices it built.
+# `stop()` and the Last Will are `ebus_sdk.Device`'s; read its docs, not these.
 graph.devices[graph.root_id].start_mqtt_client()
 
 publisher = Publisher(graph)
