@@ -41,12 +41,13 @@ classifiers = [
 ]
 requires-python = ">=3.11"
 dependencies = [
-    # The cap is a convention rather than a recorded incompatibility: ebus-sdk is
-    # 0.x, where a minor release may break API, so it defaults to the next minor.
-    # It matters more here than in an application, because a library's cap binds
-    # every consumer for the life of the release. Raise it deliberately, once this
-    # suite has run against that minor.
-    "ebus-sdk>=0.29,<0.30",
+    # No upper bound. A cap on a library binds every consumer for the life of the
+    # release, and the cap this carried made the package unsatisfiable for a
+    # downstream publisher on each ebus-sdk minor, so the release that unblocked it
+    # was also the next block. The floor moves only once the gate set has run
+    # against the version it names; a consumer that must hold an older ebus-sdk
+    # pins it in its own lock, where the choice costs nobody else anything.
+    "ebus-sdk>=0.30",
     "pyyaml>=6.0",
 ]
 

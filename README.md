@@ -98,6 +98,8 @@ publisher.publish(bag)
 
 **You declare your instances with this package's types.** `DeviceInstance` and `DeviceManifest` come from `ebus_devicekit.manifest`, and `build_graph` takes them; there is no protocol or duck-typed shape to implement instead. Each instance carries a free-form `metadata` dict, which is where your own commissioning facts live and what the seams below are handed when they answer a question about one instance.
 
+**A `SetterHandler` runs on the MQTT client's network thread.** A `/set` arrives on the transport's loop, so your handler is concurrent with the thread calling `Publisher.publish` and with whatever state that thread reads; guard anything both touch. An exception raised by the handler is logged and swallowed, because propagating it would tear down the thread the transport runs on. Which thread a callback arrives on is the transport's to state, and `ebus-mqtt-client`'s README carries a per-mode table for it.
+
 **`Publisher.publish` returns the keys `set_value` accepted**, not the keys it attempted. Two things make them differ: a value whose datatype or `$format` the SDK refuses, which is how a value outside a declared `$format` arrives, and any value offered through a root whose client was never started or has been stopped. A key that fails is deliberately not committed, so it is retried on the next round and logged each time, rather than cached as published and silently going stale. A publish issued while a started client's link is down is held by `ebus-mqtt-client` and flushed on the next connect, so an outage appears among the returned keys.
 
 **Import this package's types from this package.** Re-exporting `ProfileTable` or `MappingTable` through your own module fails `mypy --strict` with "does not explicitly export attribute", and the fix is the better architecture anyway, since re-exporting them claims an ownership you do not have. Note that a `src`-scoped mypy run will not catch it if the re-export is only reached from your tests.
@@ -117,7 +119,7 @@ The version has a single source of truth: `__version__` in `src/ebus_devicekit/_
 
 Pushing a `v*` tag runs the publish workflow, which re-runs the full gate set against the tag, verifies the tag equals `v` + `__version__` (a mismatch fails the run before anything is published), builds the sdist and wheel, asserts the wheel carries every module and `py.typed`, publishes to PyPI via Trusted Publishing, and mirrors the release to GitHub Releases using the tag's changelog section.
 
-Moving the `ebus-sdk` range is a release in itself and is held to evidence: run the gates against both ends before changing either. A cap on a library binds every consumer for the life of the release.
+Moving the `ebus-sdk` floor is a release in itself and is held to evidence: run the gates against the version the floor names, at both ends of the supported Python range, before raising it. The range carries no upper bound, because a cap on a library binds every consumer for the life of the release, and a consumer that must hold an older `ebus-sdk` pins it in its own lock.
 
 ## Contributing
 

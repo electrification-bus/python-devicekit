@@ -52,7 +52,10 @@ class Publisher:
         ``ebus-mqtt-client`` holds a publish issued while the link is down, newest value
         per retained topic, and flushes it on the next connect, so the key is committed
         and returned while the payload is still in the hold. Delivery across an outage is
-        the transport's.
+        the transport's. The hold is bounded and evicts its oldest entries, so a tree
+        large enough to overflow it across one outage depends on the reconnect
+        republish: the SDK forces that from its own on-connect handler, and a caller
+        who passed ``mqttc`` wires it (see ``build_graph``).
         """
         changes = self._differ.diff(bag)
         published: list[tuple[PropertyKey, object]] = []

@@ -70,7 +70,7 @@ from ebus_devicekit.set_router import (
 # Single source of truth for the distribution version: pyproject reads it from here
 # via `[tool.hatch.version]`, and publish.yml refuses to release when the git tag
 # disagrees. Bump it in this one place.
-__version__ = "0.2.1"
+__version__ = "0.2.2"
 
 __all__ = [
     "BuiltGraph",

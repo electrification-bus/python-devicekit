@@ -2,12 +2,16 @@
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-31
+
 ### Fixed
 
 - Documentation claimed that `set_value` returns False for a transport that is not connected, and credited the uncommitted-key retry with getting a value published across an outage. `ebus-mqtt-client` sets `is_running` in `start()` and clears it in `stop()`, so a link that drops under a started client leaves the SDK's gate open: the client holds the publish, newest value per retained topic, flushes it on the next connect, and `set_value` reports success. An outage therefore appears among `Publisher.publish`'s returned keys rather than among its warnings, and the keys it returns are the ones `set_value` accepted rather than the ones the broker holds. Affected `Publisher.publish`'s docstring, the module docstring, the README and the 0.2.0 entry below, each corrected here and pinned by tests that fail if a dropped link reaches the publisher as a failure.
 
 ### Changed
 
+- **Requires `ebus-sdk` 0.30, with no upper bound** (`>=0.30`), where it required `>=0.29,<0.30`. A cap on a library propagates to every application beneath it, so this one decided whether a downstream publisher could take an SDK release whatever its own pins said, and it made this package unsatisfiable on each `ebus-sdk` minor: the release that unblocked one minor was also the next block. The suite and `mypy --strict` were run against 0.30.0 at both ends of the supported Python range before the floor moved. A consumer that must hold an older `ebus-sdk` pins it in its own lock, where the choice binds nobody else. 0.30.0 removes an unsynchronized `is_running` check in both `start_mqtt_client()` methods, drops a non-UTF-8 `$description` rather than raising inside the Controller's inbound handler, and moves the `ebus-mqtt-client` floor to 0.10.0.
+- `Publisher.publish`'s docstring states that the transport's hold is bounded and evicts its oldest entries, so a tree large enough to overflow it across one outage depends on the reconnect republish: the SDK forces that from its own on-connect handler, and a caller who passed `mqttc` wires it.
 - `Publisher.publish`'s warning for a value that did not reach the broker reads "not published" where it read "publish refused". `set_value` returns False both for a value whose datatype or `$format` refuses it and for one it has no transport to publish through, such as a root whose client was never started or has been stopped, and the bool does not distinguish the two. Naming refusal described a producer error once per unsent value per tick in the case where the producer has nothing to fix; the SDK logs its own `reason=` naming the specific cause.
 
 ## [0.2.1] - 2026-12-31
