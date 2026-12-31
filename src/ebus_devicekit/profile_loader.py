@@ -1,28 +1,37 @@
-"""Load device profiles by hydrating a light selection against the vendored spec catalogs.
+"""Load device profiles by hydrating a light selection against vendored spec catalogs.
 
-The base ``profiles/*.json`` are *selections*: per device, which capabilities + which
-property keys it publishes, each carrying its presentation ``name`` (+ optional
+The base ``profiles/*.json`` are *selections*: per device, which capabilities and which
+property keys it publishes, each carrying its presentation ``name`` (plus an optional
 ``settable`` override, or a ``datatype`` override for a legal narrowing). A property's
-``datatype``/``unit``/``format`` come from the vendored spec capability catalogs
-(``catalogs/*.json``, copies of the specification's ``capabilities/*.json``), so the
-wire type contract is single-sourced from the spec and cannot silently drift. A
-property the catalogs have no home for, such as a vendor extension, carries a full
-inline definition instead, which hydration uses as-is.
+``datatype``, ``unit`` and ``format`` come from the vendored spec capability catalogs
+(``catalogs/*.json``, copies of the specification's ``capabilities/*.json``), so the wire
+type contract is single-sourced from the spec and cannot silently drift. A property the
+catalogs have no home for, such as a vendor extension, carries a full inline definition
+instead, which hydration uses as-is.
 
-An ``overlay`` names a subdirectory of the profile directory whose partial profiles
-deep-merge over the base, which is how a vendor's own surface and its
-conformance-latitude overrides are expressed without editing the base selection.
-Loading with no overlay yields the spec-conformant base alone.
+``overlays`` names subdirectories of the profile directory to deep-merge over the base,
+in order, where an overlay ``null`` removes a base capability or property. That is how a
+vendor's own surface, its conformance-latitude overrides, and any further layer a
+consumer distinguishes (a firmware revision, a product variant) are expressed without
+editing the base selection. Loading with no overlay yields the spec-conformant base
+alone.
+
+A numeric property may carry a ``literal`` entry, ``"integer"``, ``"<n>dp"`` or
+``"shortest"``: the form its numbers are written in on the wire
+(:mod:`ebus_devicekit.literal`). A property may carry ``"unvalued": true``, declaring it
+in ``$description`` while never publishing a value for it.
 """
 
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from ebus_devicekit.exceptions import ProfileValidationError
+from ebus_devicekit.literal import LiteralForm, parse_literal_form
 
 # No module-relative defaults for the data directories. In a library those resolve
 # inside the LIBRARY, so a consumer that omitted them would silently load nothing
@@ -37,6 +46,8 @@ class ProfileProperty:
     unit: str | None
     format: str | None
     settable: bool
+    literal: LiteralForm | None = None
+    unvalued: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,29 +81,23 @@ def load_profiles(
     directory: Path,
     *,
     catalog_dir: Path,
-    overlay: str | None = None,
+    overlays: Sequence[str] = (),
 ) -> ProfileTable:
-    """Hydrate base profile selections against vendored spec capability catalogs.
+    """Hydrate the base selections against the vendored catalogs, deep-merging each
+    overlay subdirectory over the base in the order given.
 
-    A profile selects capability properties by name; the catalogs supply datatype,
-    unit, ``$format`` and settability, so a selection stays a list of names and
-    cannot drift from the specification by hand-copying a datatype.
-
-    ``overlay`` names a subdirectory of ``directory`` holding vendor deviations to
-    deep-merge over the base (``overlay="acme"`` reads ``<directory>/acme/*.json``).
-    It is a plain string rather than an enum on purpose: a shared library must not
-    carry one vendor's name in the type signature of every consumer that imports it.
-    """
+    ``overlays`` is a sequence of plain strings rather than an enum, and the order is
+    the caller's: a consumer composes it from whatever it distinguishes, so a library
+    shared between consumers carries none of their vocabulary."""
     catalogs = _load_catalogs(catalog_dir)
-    overlay_dir = directory / overlay if overlay else None
     table = ProfileTable()
-    for path in sorted(directory.glob("*.json")):  # base only; an overlay subdir is not matched
+    for path in sorted(directory.glob("*.json")):  # base only; overlay subdirs are not matched
         entity_class = path.stem
         raw = json.loads(path.read_text())
-        if overlay_dir is not None:
-            overlay_path = overlay_dir / f"{entity_class}.json"
+        for subdir in overlays:
+            overlay_path = directory / subdir / f"{entity_class}.json"
             if overlay_path.exists():
-                raw = _merge_overlay(raw, json.loads(overlay_path.read_text()))
+                raw = _merge_overlay(raw, json.loads(overlay_path.read_text()), overlay_path)
         table[entity_class] = _hydrate_profile(entity_class, path, raw, catalogs)
     return table
 
@@ -123,26 +128,39 @@ def _expand_pattern(pattern: str, body: dict[str, Any]) -> dict[str, dict[str, A
     return {f"{prefix}{t}{suffix}": dict(slim) for t in tokens}
 
 
-def _merge_overlay(base: dict[str, Any], overlay: dict[str, Any]) -> dict[str, Any]:
+def _merge_overlay(base: dict[str, Any], overlay: dict[str, Any], path: Path) -> dict[str, Any]:
     """Deep-merge a partial overlay profile onto a base profile (raw dicts).
 
     An overlay capability absent from the base is added whole; one that exists has
     its properties merged in, overlay entries overriding the base entry key-by-key
     (so an overlay can flip ``settable`` on an existing property without restating
-    its definition). Top-level ``$version``/``type`` stay the base's."""
+    its definition). A ``null`` capability or property removes it from the base, as
+    in JSON Merge Patch (RFC 7396); removing one the base lacks, or every property
+    of a capability, is an error. Top-level ``$version``/``type`` stay the base's."""
     merged: dict[str, Any] = {**base, "capabilities": {}}
     for cap_name, cap in base.get("capabilities", {}).items():
         merged["capabilities"][cap_name] = {**cap, "properties": dict(cap.get("properties", {}))}
     for cap_name, ov_cap in overlay.get("capabilities", {}).items():
-        if cap_name not in merged["capabilities"]:
-            merged["capabilities"][cap_name] = {
-                **ov_cap,
-                "properties": dict(ov_cap.get("properties", {})),
-            }
+        if ov_cap is None:
+            if merged["capabilities"].pop(cap_name, None) is None:
+                raise ProfileValidationError(
+                    f"{path}: removes capability {cap_name!r}, which the base lacks"
+                )
             continue
-        target = merged["capabilities"][cap_name]
+        target = merged["capabilities"].setdefault(cap_name, {**ov_cap, "properties": {}})
         for prop_key, ov_prop in ov_cap.get("properties", {}).items():
+            if ov_prop is None:
+                if target["properties"].pop(prop_key, None) is None:
+                    raise ProfileValidationError(
+                        f"{path}: removes {cap_name}/{prop_key}, which the base lacks"
+                    )
+                continue
             target["properties"][prop_key] = {**target["properties"].get(prop_key, {}), **ov_prop}
+        if not target["properties"]:
+            raise ProfileValidationError(
+                f"{path}: leaves capability {cap_name!r} with no properties; "
+                "remove the capability instead"
+            )
     return merged
 
 
@@ -203,22 +221,57 @@ def _hydrate_property(
     with ``name`` (and any explicit ``settable`` override) taken from the selection.
     A selection with no catalog home is an error."""
     if "datatype" in sel:
+        datatype = sel["datatype"]
         return ProfileProperty(
             name=sel["name"],
-            datatype=sel["datatype"],
+            datatype=datatype,
             unit=sel.get("unit"),
             format=_resolve_format(sel, None),
             settable=bool(sel.get("settable", False)),
+            literal=_literal(path, cap_name, key, sel, datatype),
+            unvalued=_unvalued(path, cap_name, key, sel),
         )
     if catalog_def is None:
         raise ProfileValidationError(
             f"{path}: {cap_name}/{key} is selected but absent from the "
             "catalog and has no inline datatype"
         )
+    datatype = catalog_def["datatype"]
     return ProfileProperty(
         name=sel.get("name") or catalog_def.get("name") or key,
-        datatype=catalog_def["datatype"],
+        datatype=datatype,
         unit=sel.get("unit", catalog_def.get("unit")),
         format=_resolve_format(sel, catalog_def),
         settable=bool(sel.get("settable", catalog_def.get("settable", False))),
+        literal=_literal(path, cap_name, key, sel, datatype),
+        unvalued=_unvalued(path, cap_name, key, sel),
     )
+
+
+def _unvalued(path: Path, cap_name: str, key: str, sel: dict[str, Any]) -> bool:
+    """Whether the selection declares the property and never values it."""
+    raw = sel.get("unvalued", False)
+    if not isinstance(raw, bool):
+        raise ProfileValidationError(f"{path}: {cap_name}/{key} unvalued must be true or false")
+    return raw
+
+
+def _literal(
+    path: Path, cap_name: str, key: str, sel: dict[str, Any], datatype: str
+) -> LiteralForm | None:
+    """The selection's ``literal`` form, which only an integer or float property
+    may carry, and an integer property only as ``"integer"``."""
+    if "literal" not in sel:
+        return None
+    form = parse_literal_form(sel["literal"])
+    if form is None:
+        raise ProfileValidationError(
+            f"{path}: {cap_name}/{key} literal must be 'integer', '<n>dp' or 'shortest', "
+            f"got {sel['literal']!r}"
+        )
+    if datatype not in ("integer", "float") or (datatype == "integer" and form.kind != "integer"):
+        raise ProfileValidationError(
+            f"{path}: {cap_name}/{key} literal {sel['literal']!r} does not fit a "
+            f"{datatype} property"
+        )
+    return form
