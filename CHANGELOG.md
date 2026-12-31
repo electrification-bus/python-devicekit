@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-30
+
 ### Added
 
 - First release. Profile loading with spec-catalog hydration, mapping descriptors, device-graph building onto an `ebus-sdk` `Device` tree, diff-only publishing, `/set` routing with coverage checking, the manifest types, and the exception hierarchy.
