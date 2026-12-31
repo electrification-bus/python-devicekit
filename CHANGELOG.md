@@ -2,9 +2,13 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Documentation claimed that `set_value` returns False for a transport that is not connected, and credited the uncommitted-key retry with getting a value published across an outage. `ebus-mqtt-client` sets `is_running` in `start()` and clears it in `stop()`, so a link that drops under a started client leaves the SDK's gate open: the client holds the publish, newest value per retained topic, flushes it on the next connect, and `set_value` reports success. An outage therefore appears among `Publisher.publish`'s returned keys rather than among its warnings, and the keys it returns are the ones `set_value` accepted rather than the ones the broker holds. Affected `Publisher.publish`'s docstring, the module docstring and the README.
+
 ### Changed
 
-- `Publisher.publish`'s warning for a value that did not reach the broker reads "not published" where it read "publish refused". `set_value` returns False both for a value whose datatype or `$format` refuses it and for one that could not be sent at all, such as a bring-your-own-transport client that is disconnected, and the bool does not distinguish the two. Naming refusal described a producer error once per unsent value per tick in the case where the producer has nothing to fix; the SDK logs its own `reason=` naming the specific cause.
+- `Publisher.publish`'s warning for a value that did not reach the broker reads "not published" where it read "publish refused". `set_value` returns False both for a value whose datatype or `$format` refuses it and for one it has no transport to publish through, such as a root whose client was never started or has been stopped, and the bool does not distinguish the two. Naming refusal described a producer error once per unsent value per tick in the case where the producer has nothing to fix; the SDK logs its own `reason=` naming the specific cause.
 
 ## [0.2.1] - 2026-12-31
 

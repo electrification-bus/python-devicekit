@@ -7,7 +7,7 @@ retained topic through the root device's shared MQTT client.
 
 Encoding and topic construction are the SDK's. This module owns the diff-only guarantee
 (only changed properties are re-published), the fan-out, and the rule that the cache
-records what the broker actually holds.
+records only what ``set_value`` accepted.
 """
 
 from __future__ import annotations
@@ -29,8 +29,8 @@ class Publisher:
         self._differ = PropertyDiffer(all_keys=tuple(graph.properties.keys()))
 
     def publish(self, bag: PropertyBag) -> list[PropertyKey]:
-        """Publish every property changed since the last call, and return the keys that
-        reached the broker.
+        """Publish every property changed since the last call, and return the keys
+        ``set_value`` accepted.
 
         Only a property whose ``set_value`` reported success is committed to the diff
         cache. Committing an unpublished value would record that the broker holds
@@ -39,14 +39,20 @@ class Publisher:
         publish nothing: the topic would keep a stale value indefinitely, with one log
         line at the moment of the first failure and silence afterwards. Leaving the key
         uncommitted means the next round retries it and logs again, so a persistent
-        failure is persistently visible, and a value that changed while the link was
-        down reaches the broker on reconnect.
+        failure is persistently visible.
 
         ``set_value`` returns False for more than one reason. The SDK refuses a value
-        its datatype or ``$format`` cannot represent, and it also returns False when
-        nothing could be sent at all, such as a transport that is not connected. The
-        bool does not distinguish them, so the warning below claims only that the value
-        was not published; the SDK logs its own ``reason=`` naming the specific cause.
+        its datatype or ``$format`` cannot represent, and it also returns False when it
+        has no transport to publish through, such as a root whose client was never
+        started or has been stopped. The bool does not distinguish them, so the warning
+        below claims only that the value was not published; the SDK logs its own
+        ``reason=`` naming the specific cause.
+
+        A link that drops under a started client still reports success.
+        ``ebus-mqtt-client`` holds a publish issued while the link is down, newest value
+        per retained topic, and flushes it on the next connect, so the key is committed
+        and returned while the payload is still in the hold. Delivery across an outage is
+        the transport's.
         """
         changes = self._differ.diff(bag)
         published: list[tuple[PropertyKey, object]] = []
