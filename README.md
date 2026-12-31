@@ -1,6 +1,6 @@
-# ebus-wire
+# ebus-devicekit
 
-[![CI](https://github.com/electrification-bus/python-wire/actions/workflows/ci.yaml/badge.svg)](https://github.com/electrification-bus/python-wire/actions/workflows/ci.yaml)
+[![CI](https://github.com/electrification-bus/python-devicekit/actions/workflows/ci.yaml/badge.svg)](https://github.com/electrification-bus/python-devicekit/actions/workflows/ci.yaml)
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -13,7 +13,7 @@ The producer-side **wire layer** for building [Electrification Bus (eBus)](https
 
 [`ebus-sdk`](https://github.com/electrification-bus/python-sdk) implements the specification: `$description`/`$state`, retained topics, value encoding, the LWT, `/set` decode. **You need it. You do not need this.**
 
-`ebus-wire` sits on top and supplies one particular *way* of building a producer, from declarative data rather than hand-written Python. It is house style, not protocol. A perfectly conformant eBus producer can be written against the SDK alone.
+`ebus-devicekit` sits on top and supplies one particular *way* of building a producer, from declarative data rather than hand-written Python. It is house style, not protocol. A perfectly conformant eBus producer can be written against the SDK alone.
 
 It exists because two simulators wanted the same machinery, and the alternative to sharing it was two copies that drift. That has already happened once: a retained-view helper was reimplemented in a second place and the copy omitted the retraction rule.
 
@@ -39,7 +39,7 @@ It exists because two simulators wanted the same machinery, and the alternative 
 
 ```python
 from pathlib import Path
-from ebus_wire import build_graph, load_mapping_table, load_profiles
+from ebus_devicekit import build_graph, load_mapping_table, load_profiles
 
 profiles = load_profiles(
     Path("my_sim/wire/profiles"),
@@ -56,4 +56,4 @@ graph = build_graph(manifest, mapping, profiles, mqtt_cfg={"host": "127.0.0.1", 
 
 ## Licence
 
-MIT. See [LICENSE](https://github.com/electrification-bus/python-wire/blob/main/LICENSE).
+MIT. See [LICENSE](https://github.com/electrification-bus/python-devicekit/blob/main/LICENSE).

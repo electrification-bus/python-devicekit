@@ -1,4 +1,4 @@
-"""ebus-wire — the producer-side wire layer for building eBus Homie device trees.
+"""ebus-devicekit — the producer-side wire layer for building eBus Homie device trees.
 
 `ebus-sdk` implements the specification: `$description`/`$state`, retained topics,
 value encoding, the LWT, `/set` decode. This package sits on top of it and supplies
@@ -33,25 +33,25 @@ knowledge about a particular device class.
 
 from __future__ import annotations
 
-from ebus_wire.exceptions import (
+from ebus_devicekit.exceptions import (
     ManifestValidationError,
     MissingSetterError,
     ProfileValidationError,
     WireError,
 )
-from ebus_wire.graph_builder import BuiltGraph, PropertyKey, build_graph
-from ebus_wire.manifest import DeviceInstance, DeviceManifest
-from ebus_wire.mapping_loader import MappingDescriptor, MappingTable, load_mapping_table
-from ebus_wire.profile_loader import (
+from ebus_devicekit.graph_builder import BuiltGraph, PropertyKey, build_graph
+from ebus_devicekit.manifest import DeviceInstance, DeviceManifest
+from ebus_devicekit.mapping_loader import MappingDescriptor, MappingTable, load_mapping_table
+from ebus_devicekit.profile_loader import (
     Profile,
     ProfileCapability,
     ProfileProperty,
     ProfileTable,
     load_profiles,
 )
-from ebus_wire.property_bag import PropertyBag, PropertyDiffer
-from ebus_wire.publisher import Publisher
-from ebus_wire.set_router import (
+from ebus_devicekit.property_bag import PropertyBag, PropertyDiffer
+from ebus_devicekit.publisher import Publisher
+from ebus_devicekit.set_router import (
     SetterHandler,
     SetterRegistry,
     check_setter_coverage,

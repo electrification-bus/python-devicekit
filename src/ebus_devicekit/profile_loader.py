@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ebus_wire.exceptions import ProfileValidationError
+from ebus_devicekit.exceptions import ProfileValidationError
 
 # No module-relative defaults for the data directories. In a library those resolve
 # inside the LIBRARY, so a consumer that omitted them would silently load nothing

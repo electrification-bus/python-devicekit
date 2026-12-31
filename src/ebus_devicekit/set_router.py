@@ -19,7 +19,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 
-from ebus_wire.exceptions import MissingSetterError
+from ebus_devicekit.exceptions import MissingSetterError
 
 _LOG = logging.getLogger(__name__)
 

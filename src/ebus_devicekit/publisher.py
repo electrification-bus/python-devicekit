@@ -13,8 +13,8 @@ The ``None``-skip in ``BagBuilder.build`` means a bag never carries ``None``, so
 
 from __future__ import annotations
 
-from ebus_wire.graph_builder import BuiltGraph
-from ebus_wire.property_bag import PropertyBag, PropertyDiffer, PropertyKey
+from ebus_devicekit.graph_builder import BuiltGraph
+from ebus_devicekit.property_bag import PropertyBag, PropertyDiffer, PropertyKey
 
 
 class Publisher:

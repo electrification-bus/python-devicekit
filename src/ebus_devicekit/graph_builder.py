@@ -25,10 +25,10 @@ from typing import Any
 import ebus_sdk
 from ebus_sdk import MqttDeviceTransport
 
-from ebus_wire.exceptions import ManifestValidationError, ProfileValidationError
-from ebus_wire.manifest import DeviceInstance, DeviceManifest
-from ebus_wire.mapping_loader import MappingDescriptor, MappingTable
-from ebus_wire.profile_loader import Profile, ProfileTable
+from ebus_devicekit.exceptions import ManifestValidationError, ProfileValidationError
+from ebus_devicekit.manifest import DeviceInstance, DeviceManifest
+from ebus_devicekit.mapping_loader import MappingDescriptor, MappingTable
+from ebus_devicekit.profile_loader import Profile, ProfileTable
 
 PropertyKey = tuple[str, str, str]
 

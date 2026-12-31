@@ -8,8 +8,8 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "ebus-wire"
-# Single source of truth: src/ebus_wire/__init__.py's __version__ (read
+name = "ebus-devicekit"
+# Single source of truth: src/ebus_devicekit/__init__.py's __version__ (read
 # dynamically below). Bump it in ONE place; publish.yml fails the release if the
 # git tag disagrees. Matches the convention across the eBus family.
 dynamic = ["version"]
@@ -55,11 +55,11 @@ dev = [
 
 [project.urls]
 Homepage = "https://ebus.energy"
-Repository = "https://github.com/electrification-bus/python-wire"
-Issues = "https://github.com/electrification-bus/python-wire/issues"
+Repository = "https://github.com/electrification-bus/python-devicekit"
+Issues = "https://github.com/electrification-bus/python-devicekit/issues"
 
 [tool.hatch.version]
-path = "src/ebus_wire/__init__.py"
+path = "src/ebus_devicekit/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 # `packages` already carries everything under the package directory, including the
@@ -69,7 +69,7 @@ path = "src/ebus_wire/__init__.py"
 # the same path"), so the wheel could never build. Tests exercise the source tree
 # and so never caught it. If a data directory ever needs to live outside the
 # package, force-include is the right tool; re-adding what `packages` covers is not.
-packages = ["src/ebus_wire"]
+packages = ["src/ebus_devicekit"]
 
 # The sdist excludes the agent/issue-tracker symlinks into the shadow repo. They are
 # untracked, so a clean checkout has none, but a local build would otherwise fail on

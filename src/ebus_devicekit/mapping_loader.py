@@ -8,8 +8,8 @@ from typing import Literal, cast
 
 import yaml
 
-from ebus_wire.exceptions import ProfileValidationError
-from ebus_wire.profile_loader import ProfileTable
+from ebus_devicekit.exceptions import ProfileValidationError
+from ebus_devicekit.profile_loader import ProfileTable
 
 # No module-relative default. In a library that resolves inside the LIBRARY, so a
 # consumer omitting it would load an empty table and fail far downstream with

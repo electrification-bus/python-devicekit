@@ -1,4 +1,4 @@
-"""Public exception hierarchy for ebus-wire.
+"""Public exception hierarchy for ebus-devicekit.
 
 One root so a consumer can catch everything this layer raises without catching
 ``Exception``, and distinct leaves so the common authoring mistakes are
