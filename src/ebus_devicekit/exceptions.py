@@ -13,7 +13,7 @@ from __future__ import annotations
 
 
 class WireError(Exception):
-    """Root of every error the wire layer raises."""
+    """Root of every error this package raises."""
 
 
 class ManifestValidationError(WireError):

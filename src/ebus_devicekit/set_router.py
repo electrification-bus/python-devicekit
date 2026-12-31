@@ -4,10 +4,10 @@ ebus-sdk owns the ``/set`` subscription and payload decode (empty-string ``0x00`
 convention + JSON-schema validation); this module owns the producer-facing
 fan-in:
 
-* ``SetterRegistry`` — sync handlers keyed by ``(entity_class, property_path)``.
-* ``check_setter_coverage`` — fail-loud if any settable property whose class is
+* ``SetterRegistry``: sync handlers keyed by ``(entity_class, property_path)``.
+* ``check_setter_coverage``: fail-loud if any settable property whose class is
   present in the manifest has no registered handler.
-* ``make_set_callback`` — adapt a registry handler into an ebus-sdk
+* ``make_set_callback``: adapt a registry handler into an ebus-sdk
   ``Property`` set-callback. The SDK delivers a non-json payload as a decoded
   ``str`` (and a json payload as a parsed object); we coerce per the profile
   datatype and invoke the handler with
@@ -73,8 +73,8 @@ def make_set_callback(
 ) -> Callable[[object], None]:
     """Wrap a registry handler as an ebus-sdk ``Property`` set-callback.
 
-    Decode failure (a malformed ``/set`` payload) is logged and dropped — a bad
-    command must not crash the emitter. A handler that raises is logged at ERROR
+    Decode failure (a malformed ``/set`` payload) is logged and dropped; a bad
+    command must not crash the publisher. A handler that raises is logged at ERROR
     and swallowed: the callback runs on the MQTT network thread, so propagating
     would only tear that thread down."""
 
