@@ -121,6 +121,8 @@ The version has a single source of truth: `__version__` in `src/ebus_devicekit/_
 
 Pushing a `v*` tag runs the publish workflow, which re-runs the full gate set against the tag, verifies the tag equals `v` + `__version__` (a mismatch fails the run before anything is published), builds the sdist and wheel, asserts the wheel carries every module and `py.typed`, publishes to PyPI via Trusted Publishing, and mirrors the release to GitHub Releases using the tag's changelog section.
 
+Verifying the release may need the cache cleared rather than refreshed. For a minute or two after the tag a fresh resolve can serve the previous release, and `--refresh` is not enough. Clear the one package and lock again, `uv cache clean ebus-devicekit --force` then a plain `uv lock`, or resolve with `--no-cache`, which bypasses every package's cache for that run. The `--force` proceeds without waiting for the cache lock, which matters while other `uv` processes are running. The two PyPI indexes disagree during that window, in either direction, so check `https://pypi.org/simple/ebus-devicekit/` and retry rather than reading it as a failed publish.
+
 Moving the `ebus-sdk` floor is a release in itself and is held to evidence: run the gates against the version the floor names, at both ends of the supported Python range, before raising it. The range carries no upper bound, because a cap on a library binds every consumer for the life of the release, and a consumer that must hold an older `ebus-sdk` pins it in its own lock.
 
 ## Contributing
