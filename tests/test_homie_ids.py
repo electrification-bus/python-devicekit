@@ -72,6 +72,18 @@ def test_the_rule_agrees_with_the_installed_sdk(value: str) -> None:
     assert (homie_id_problem(value) is not None) is refused_by_sdk
 
 
+@pytest.mark.parametrize("value", [*LEGAL, *ILLEGAL])
+def test_the_rule_agrees_with_the_sdk_s_own_predicate(value: str) -> None:
+    """`ebus-sdk` promoted its private predicate to a public one returning these same
+    problem words. Two copies of one rule drift in silence, so they are compared for as
+    long as both exist, by asking for the export rather than for a version: a consumer
+    resolves the SDK, and this package's floor accepts releases that predate it."""
+    sdk_predicate = getattr(ebus_sdk, "homie_id_problem", None)
+    if sdk_predicate is None:
+        pytest.skip("this ebus-sdk exports no homie_id_problem to compare with")
+    assert sdk_predicate(value) == homie_id_problem(value)
+
+
 def _tree(
     root: Path,
     *,
