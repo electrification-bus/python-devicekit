@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from ebus_devicekit.exceptions import ProfileValidationError
+from ebus_devicekit.homie_id import homie_id_problem, id_rule
 from ebus_devicekit.literal import LiteralForm, parse_literal_form
 
 # No module-relative defaults for the data directories. In a library those resolve
@@ -174,8 +175,20 @@ def _hydrate_profile(
         raise ProfileValidationError(f"profile {path} missing required top-level keys")
     capabilities: dict[str, ProfileCapability] = {}
     for cap_name, cap in raw["capabilities"].items():
+        cap_problem = homie_id_problem(cap_name)
+        if cap_problem is not None:
+            raise ProfileValidationError(
+                f"{path}: capability key {cap_name!r} becomes a node id, {id_rule(cap_problem)}"
+            )
         cap_type = cap["type"]
         catalog = catalogs.get(cap_type, {})
+        for prop_key in cap["properties"]:
+            prop_problem = homie_id_problem(prop_key)
+            if prop_problem is not None:
+                raise ProfileValidationError(
+                    f"{path}: {cap_name}: property key {prop_key!r} becomes a property id, "
+                    f"{id_rule(prop_problem)}"
+                )
         properties = {
             prop_key: _hydrate_property(path, cap_name, prop_key, sel, catalog.get(prop_key))
             for prop_key, sel in cap["properties"].items()

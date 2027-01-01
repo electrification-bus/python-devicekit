@@ -48,6 +48,7 @@ from ebus_devicekit.graph_builder import (
     root_entity_class,
     root_instance_of,
 )
+from ebus_devicekit.homie_id import homie_id_problem
 from ebus_devicekit.literal import LiteralForm, LiteralKind, format_literal, parse_literal_form
 from ebus_devicekit.manifest import DeviceInstance, DeviceManifest
 from ebus_devicekit.mapping_loader import MappingDescriptor, MappingTable, load_mapping_table
@@ -70,7 +71,7 @@ from ebus_devicekit.set_router import (
 # Single source of truth for the distribution version: pyproject reads it from here
 # via `[tool.hatch.version]`, and publish.yml refuses to release when the git tag
 # disagrees. Bump it in this one place.
-__version__ = "0.2.3"
+__version__ = "0.3.0"
 
 __all__ = [
     "BuiltGraph",
@@ -101,6 +102,7 @@ __all__ = [
     "build_graph",
     "check_setter_coverage",
     "format_literal",
+    "homie_id_problem",
     "load_mapping_table",
     "load_profiles",
     "make_set_callback",

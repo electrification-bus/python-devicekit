@@ -27,6 +27,7 @@ import ebus_sdk
 from ebus_sdk import MqttDeviceTransport
 
 from ebus_devicekit.exceptions import ManifestValidationError, ProfileValidationError
+from ebus_devicekit.homie_id import homie_id_problem, id_rule
 from ebus_devicekit.manifest import DeviceInstance, DeviceManifest
 from ebus_devicekit.mapping_loader import MappingDescriptor, MappingTable
 from ebus_devicekit.profile_loader import Profile, ProfileTable
@@ -176,6 +177,7 @@ def build_graph(
 
     root_class = root_entity_class(mapping)
     root_instance = root_instance_of(manifest, mapping)
+    _check_device_id(root_class, root_instance)
 
     # The SDK takes one or the other, never both: mqtt_cfg has it build a client
     # it owns; mqttc hands it one the caller owns.
@@ -271,6 +273,7 @@ def build_graph(
                 # ebus-sdk parents at construction via ``parent=<Device>``; it
                 # appends the child to the parent's children and derives
                 # root/parent itself. No parent_id/root_id/add_child anymore.
+                _check_device_id(ec, inst)
                 child = ebus_sdk.Device(
                     inst.instance_id,
                     name=inst.published_name,
@@ -381,10 +384,24 @@ def _attach_profile(
     with device.state_transition():
         for cap_name, cap in capabilities.items():
             if parent_for_path is None:
+                # The profile loader refused a capability key that is not a topic id, so
+                # a node taking its name is already checked.
                 node_id = cap_name
             else:
-                node_prefix = _render_node_id(node_id_template or "{instance_id}", instance)
+                template = node_id_template or "{instance_id}"
+                node_prefix = _render_node_id(template, instance, entity_class)
                 node_id = node_prefix if single_capability else f"{node_prefix}-{cap_name}"
+                node_problem = homie_id_problem(node_id)
+                if node_problem is not None:
+                    # The capability name is part of the id only where the profile has
+                    # more than one, so naming it otherwise would send the consumer to a
+                    # word the id does not contain.
+                    joined = "" if single_capability else f" and capability {cap_name!r}"
+                    raise ManifestValidationError(
+                        f"{entity_class!r} instance {instance.instance_id!r}: node id "
+                        f"{node_id!r}, rendered from node_id_template {template!r}"
+                        f"{joined}, {id_rule(node_problem)}"
+                    )
             node = device.add_node_from_dict(
                 {
                     "id": node_id,
@@ -439,12 +456,34 @@ def _format_for(
     return declared if derive is None else derive(instance.metadata)
 
 
-def _render_node_id(template: str, instance: DeviceInstance) -> str:
-    return template.format(
-        instance_id=instance.instance_id,
-        instance_id_short=instance.instance_id[:8],
-        display_name=instance.display_name,
-    )
+def _render_node_id(template: str, instance: DeviceInstance, entity_class: str) -> str:
+    try:
+        return template.format(
+            instance_id=instance.instance_id,
+            instance_id_short=instance.instance_id[:8],
+            display_name=instance.display_name,
+        )
+    except KeyError as e:
+        raise ManifestValidationError(
+            f"{entity_class!r} descriptor's node_id_template {template!r} names "
+            f"{e.args[0]!r}; the fields are instance_id, instance_id_short and display_name"
+        ) from e
+
+
+def _check_device_id(entity_class: str, instance: DeviceInstance) -> None:
+    """Refuse an instance id that cannot be this instance's device id.
+
+    Checked per instance that becomes a device rather than over the whole manifest: an
+    instance placed as a node on its parent publishes no device topic of its own, and one
+    whose entity class no descriptor covers is never built, so neither reaches the wire
+    and neither is this package's to refuse.
+    """
+    problem = homie_id_problem(instance.instance_id)
+    if problem is not None:
+        raise ManifestValidationError(
+            f"{entity_class!r} instance {instance.instance_id!r} becomes a device id, "
+            f"{id_rule(problem)}"
+        )
 
 
 def _to_sdk_datatype(dt: str, *, where: str = "") -> ebus_sdk.PropertyDatatype:

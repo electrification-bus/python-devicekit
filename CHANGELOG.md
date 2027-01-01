@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-31
+
+### Changed
+
+- **Breaking: every id this package composes is checked against the Homie topic-id rule before a tree is built**, and a value outside lowercase `a-z`, `0-9` and the hyphen raises `ProfileValidationError` or `ManifestValidationError` naming where the id came from. A profile's capability key and property keys are checked at `load_profiles`, naming the profile file; an instance id is checked where it becomes a device id, naming the entity class and the instance; a rendered node id is checked after the template and the capability name are joined, naming both. `ebus-sdk` refuses such an id from 0.31.0 and logged a warning before it, so a consumer on this package's floor and one on the newest SDK met the same bad id at different moments and in different words; its message also carries the id alone, while a rendered node id appears in no file the consumer wrote. An instance placed as a node on its parent, or one whose entity class no mapping descriptor covers, publishes no device topic of its own, so its instance id is not checked.
+
+### Added
+
+- `homie_id_problem(value)` returns why a value cannot be a Homie topic id, or None, for a consumer deriving an id at commissioning from a serial or a MAC. `ebus_sdk.sanitize_homie_id` coerces a rejected value; it is not a predicate, because it also collapses runs of hyphens and strips a leading or trailing hyphen, which the specification permits, so comparing a value with its sanitized form rejects `a--b` and `-a`.
+
+### Fixed
+
+- A mapping descriptor whose `node_id_template` names a field this package does not supply raised a bare `KeyError` from inside graph building. It now raises `ManifestValidationError` naming the entity class, the template and the fields that exist.
+
 ## [0.2.3] - 2026-12-31
 
 ### Fixed
